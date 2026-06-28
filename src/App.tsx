@@ -18,6 +18,8 @@ import { articles, profile, projects, siteContent, stackGroups, timeline } from 
 
 type InternalLinkHandler = (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 
+const basePath = normalizeBasePath(import.meta.env.BASE_URL);
+
 const navItems = [
   { label: "首页", href: "/#home" },
   { label: "关于", href: "/#about" },
@@ -39,6 +41,57 @@ function normalizePath(pathname: string) {
   return pathname.replace(/\/$/, "");
 }
 
+function normalizeBasePath(baseUrl: string) {
+  if (baseUrl === "" || baseUrl === "/") {
+    return "";
+  }
+
+  return baseUrl.replace(/\/$/, "");
+}
+
+function withBasePath(path: string) {
+  if (basePath === "") {
+    return path;
+  }
+
+  if (path === "/") {
+    return `${basePath}/`;
+  }
+
+  return `${basePath}${path}`;
+}
+
+function stripBasePath(pathname: string) {
+  if (basePath === "") {
+    return normalizePath(pathname);
+  }
+
+  if (pathname === basePath || pathname === `${basePath}/`) {
+    return "/";
+  }
+
+  if (pathname.startsWith(`${basePath}/`)) {
+    return normalizePath(pathname.slice(basePath.length));
+  }
+
+  return normalizePath(pathname);
+}
+
+function restoreGitHubPagesRedirect() {
+  const redirectedPath = new URLSearchParams(window.location.search).get("p");
+
+  if (!redirectedPath) {
+    return;
+  }
+
+  const nextPath = redirectedPath.startsWith("/") ? redirectedPath : `/${redirectedPath}`;
+  window.history.replaceState({}, "", `${withBasePath(nextPath)}${window.location.hash}`);
+}
+
+function getCurrentAppPath() {
+  return stripBasePath(window.location.pathname);
+}
+
 function splitArticleParagraphs(content: string) {
   return content
     .split(/\n\s*\n/)
@@ -49,10 +102,13 @@ function splitArticleParagraphs(content: string) {
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [path, setPath] = useState(() => normalizePath(window.location.pathname));
+  const [path, setPath] = useState(() => {
+    restoreGitHubPagesRedirect();
+    return getCurrentAppPath();
+  });
 
   useEffect(() => {
-    const handlePopState = () => setPath(normalizePath(window.location.pathname));
+    const handlePopState = () => setPath(getCurrentAppPath());
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
@@ -73,8 +129,8 @@ function App() {
   const closeMenu = () => setMenuOpen(false);
 
   const navigate = (href: string) => {
-    window.history.pushState({}, "", href);
-    setPath(normalizePath(window.location.pathname));
+    window.history.pushState({}, "", withBasePath(href));
+    setPath(normalizePath(href.split("#")[0] || "/"));
     closeMenu();
   };
 
@@ -138,19 +194,19 @@ function Header({
 }) {
   return (
     <header className="site-header" aria-label="主导航">
-      <a className="brand-mark" href="/#home" onClick={(event) => onNavigate(event, "/#home")}>
+      <a className="brand-mark" href={withBasePath("/#home")} onClick={(event) => onNavigate(event, "/#home")}>
         {profile.brand}
       </a>
 
       <nav className="desktop-nav" aria-label="页面导航">
         {navItems.map((item) => (
-          <a key={item.href} href={item.href} onClick={(event) => onNavigate(event, item.href)}>
+          <a key={item.href} href={withBasePath(item.href)} onClick={(event) => onNavigate(event, item.href)}>
             {item.label}
           </a>
         ))}
       </nav>
 
-      <a className="header-cta" href="/#resume" onClick={(event) => onNavigate(event, "/#resume")}>
+      <a className="header-cta" href={withBasePath("/#resume")} onClick={(event) => onNavigate(event, "/#resume")}>
         <FileText size={18} aria-hidden="true" />
         查看简历
       </a>
@@ -167,7 +223,7 @@ function Header({
 
       <div className={menuOpen ? "mobile-panel is-open" : "mobile-panel"}>
         {navItems.map((item) => (
-          <a key={item.href} href={item.href} onClick={(event) => onNavigate(event, item.href)}>
+          <a key={item.href} href={withBasePath(item.href)} onClick={(event) => onNavigate(event, item.href)}>
             {item.label}
           </a>
         ))}
@@ -242,11 +298,11 @@ function HomePage({
               ))}
             </div>
             <div className="hero-actions">
-              <a className="primary-button" href="/works" onClick={(event) => onNavigate(event, "/works")}>
+              <a className="primary-button" href={withBasePath("/works")} onClick={(event) => onNavigate(event, "/works")}>
                 查看作品
                 <ArrowRight size={18} aria-hidden="true" />
               </a>
-              <a className="ghost-button" href="/#contact" onClick={(event) => onNavigate(event, "/#contact")}>
+              <a className="ghost-button" href={withBasePath("/#contact")} onClick={(event) => onNavigate(event, "/#contact")}>
                 联系我
                 <Mail size={18} aria-hidden="true" />
               </a>
@@ -304,7 +360,7 @@ function HomePage({
 
         <ProjectCards projects={projects.slice(0, 3)} onNavigate={onNavigate} />
         <div className="section-action">
-          <a className="inline-link" href="/works" onClick={(event) => onNavigate(event, "/works")}>
+          <a className="inline-link" href={withBasePath("/works")} onClick={(event) => onNavigate(event, "/works")}>
             查看全部作品
             <ArrowRight size={17} aria-hidden="true" />
           </a>
@@ -368,7 +424,7 @@ function HomePage({
           <ArticleList articles={articles.slice(0, 4)} onNavigate={onNavigate} />
         </div>
         <div className="section-action">
-          <a className="inline-link" href="/notes" onClick={(event) => onNavigate(event, "/notes")}>
+          <a className="inline-link" href={withBasePath("/notes")} onClick={(event) => onNavigate(event, "/notes")}>
             查看全部文章
             <ArrowRight size={17} aria-hidden="true" />
           </a>
@@ -403,7 +459,7 @@ function WorkDetailPage({
   return (
     <article className="detail-page">
       <div className="detail-shell">
-        <a className="back-link" href="/works" onClick={(event) => onNavigate(event, "/works")}>
+        <a className="back-link" href={withBasePath("/works")} onClick={(event) => onNavigate(event, "/works")}>
           <ArrowLeft size={18} aria-hidden="true" />
           返回作品
         </a>
@@ -468,11 +524,11 @@ function WorkDetailPage({
         </section>
 
         <div className="detail-actions">
-          <a className="primary-button" href="/#contact" onClick={(event) => onNavigate(event, "/#contact")}>
+          <a className="primary-button" href={withBasePath("/#contact")} onClick={(event) => onNavigate(event, "/#contact")}>
             讨论类似项目
             <Mail size={18} aria-hidden="true" />
           </a>
-          <a className="outline-button" href="/works" onClick={(event) => onNavigate(event, "/works")}>
+          <a className="outline-button" href={withBasePath("/works")} onClick={(event) => onNavigate(event, "/works")}>
             查看更多作品
             <ArrowRight size={18} aria-hidden="true" />
           </a>
@@ -507,7 +563,7 @@ function NoteDetailPage({
   return (
     <article className="detail-page article-detail">
       <div className="detail-shell">
-        <a className="back-link" href="/notes" onClick={(event) => onNavigate(event, "/notes")}>
+        <a className="back-link" href={withBasePath("/notes")} onClick={(event) => onNavigate(event, "/notes")}>
           <ArrowLeft size={18} aria-hidden="true" />
           返回文章
         </a>
@@ -532,11 +588,11 @@ function NoteDetailPage({
         </div>
 
         <div className="detail-actions">
-          <a className="primary-button" href="/notes" onClick={(event) => onNavigate(event, "/notes")}>
+          <a className="primary-button" href={withBasePath("/notes")} onClick={(event) => onNavigate(event, "/notes")}>
             查看更多文章
             <ArrowRight size={18} aria-hidden="true" />
           </a>
-          <a className="outline-button" href="/#contact" onClick={(event) => onNavigate(event, "/#contact")}>
+          <a className="outline-button" href={withBasePath("/#contact")} onClick={(event) => onNavigate(event, "/#contact")}>
             联系我
             <Mail size={18} aria-hidden="true" />
           </a>
@@ -579,7 +635,7 @@ function ProjectCards({
           <h3>{project.title}</h3>
           <span>{project.role}</span>
           <p>{project.description}</p>
-          <a href={`/works/${project.slug}`} onClick={(event) => onNavigate(event, `/works/${project.slug}`)}>
+          <a href={withBasePath(`/works/${project.slug}`)} onClick={(event) => onNavigate(event, `/works/${project.slug}`)}>
             查看详情
             <MoveUpRight size={17} aria-hidden="true" />
           </a>
@@ -599,7 +655,7 @@ function ArticleList({
   return (
     <div className="notes-list">
       {articleItems.map((article, index) => (
-        <a href={`/notes/${article.slug}`} key={article.slug} onClick={(event) => onNavigate(event, `/notes/${article.slug}`)}>
+        <a href={withBasePath(`/notes/${article.slug}`)} key={article.slug} onClick={(event) => onNavigate(event, `/notes/${article.slug}`)}>
           <span>{String(index + 1).padStart(2, "0")}</span>
           <div>
             <strong>{article.title}</strong>
@@ -672,11 +728,11 @@ function NotFoundPage({ onNavigate }: { onNavigate: InternalLinkHandler }) {
         <h1>这个页面还没有整理好。</h1>
         <p>返回首页，或者继续查看作品和文章。</p>
         <div className="detail-actions">
-          <a className="primary-button" href="/#home" onClick={(event) => onNavigate(event, "/#home")}>
+          <a className="primary-button" href={withBasePath("/#home")} onClick={(event) => onNavigate(event, "/#home")}>
             返回首页
             <ArrowRight size={18} aria-hidden="true" />
           </a>
-          <a className="outline-button" href="/works" onClick={(event) => onNavigate(event, "/works")}>
+          <a className="outline-button" href={withBasePath("/works")} onClick={(event) => onNavigate(event, "/works")}>
             查看作品
             <MoveUpRight size={18} aria-hidden="true" />
           </a>

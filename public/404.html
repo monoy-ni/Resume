@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirecting...</title>
+  </head>
+  <body>
+    <script>
+      (function () {
+        var pathSegmentsToKeep = 1;
+        var locationData = window.location;
+        var basePath = locationData.pathname.split("/").slice(0, 1 + pathSegmentsToKeep).join("/") || "/";
+        var appPath = "/" + locationData.pathname.split("/").slice(1 + pathSegmentsToKeep).join("/");
+        var normalizedAppPath = appPath === "//" ? "/" : appPath;
+        var redirectUrl =
+          locationData.protocol +
+          "//" +
+          locationData.hostname +
+          (locationData.port ? ":" + locationData.port : "") +
+          basePath +
+          "/?p=" +
+          encodeURIComponent(normalizedAppPath) +
+          locationData.hash;
+
+        locationData.replace(redirectUrl);
+      })();
+    </script>
+  </body>
+</html>
